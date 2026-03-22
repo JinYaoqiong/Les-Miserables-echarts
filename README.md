@@ -12,6 +12,8 @@
 
 ## 运行方式
 
+项目已内置本地数据文件 `data/les-miserables.json`，默认同源加载，不依赖跨域请求。
+
 ### 方式一：直接打开
 
 直接在浏览器打开 `index.html`。
@@ -30,4 +32,5 @@ http://localhost:8000
 
 ## 数据来源
 
-- https://echarts.apache.org/examples/data/asset/data/les-miserables.json
+- 本地文件：`data/les-miserables.json`
+- 原始地址：https://echarts.apache.org/examples/data/asset/data/les-miserables.json

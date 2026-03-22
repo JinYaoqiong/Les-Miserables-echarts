@@ -44,8 +44,8 @@
   <!-- 引入 ECharts 库 -->
   <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
   <script>
-    // 关系图数据源（官方 Les Miserables 示例数据）
-    const DATA_URL = 'https://echarts.apache.org/examples/data/asset/data/les-miserables.json';
+    // 关系图数据源（本地同源，避免跨域拦截）
+    const DATA_URL = './data/les-miserables.json';
 
     // A~I 类别的固定颜色映射（与需求图例一致）
     const CATEGORY_COLORS = [
