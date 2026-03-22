@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Les Miserables 关系图</title>
+  <style>
+    /* 页面基础样式：黑色背景、全屏铺满、隐藏滚动条 */
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      background: #000;
+      overflow: hidden;
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    #chart {
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 异常提示条（数据加载失败时显示） */
+    #error {
+      position: fixed;
+      left: 16px;
+      top: 16px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      color: #fff;
+      background: rgba(255, 77, 79, 0.9);
+      font-size: 14px;
+      display: none;
+      z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <!-- ECharts 渲染容器 -->
+  <div id="chart"></div>
+  <!-- 错误提示容器 -->
+  <div id="error"></div>
+
+  <!-- 引入 ECharts 库 -->
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <script>
+    // 关系图数据源（官方 Les Miserables 示例数据）
+    const DATA_URL = 'https://echarts.apache.org/examples/data/asset/data/les-miserables.json';
+
+    // A~I 类别的固定颜色映射（与需求图例一致）
+    const CATEGORY_COLORS = [
+      '#5470C6',
+      '#B7D52B',
+      '#5D6486',
+      '#F39A4A',
+      '#21B8E6',
+      '#F2CF0D',
+      '#EC5F8E',
+      '#7057B5',
+      '#43C09D'
+    ];
+
+    // 异步获取图数据：请求失败时抛出错误，交由上层统一处理
+    async function fetchGraphData(url) {
+      const response = await fetch(url);
+      if (!response.ok) {
+        throw new Error('网络请求失败：' + response.status);
+      }
+      return response.json();
+    }
+
+    // 组装 ECharts 配置项
+    function buildOption(graph) {
+      // categories 注入颜色：让每个类别在图中保持固定配色
+      const categories = graph.categories.map((category, index) => ({
+        ...category,
+        itemStyle: { color: CATEGORY_COLORS[index % CATEGORY_COLORS.length] }
+      }));
+
+      // 节点统一大小（满足“节点大小保持一致”）
+      const nodes = graph.nodes.map((node) => ({
+        ...node,
+        symbolSize: 12
+      }));
+
+      return {
+        backgroundColor: '#000',
+        title: {
+          text: 'Les Miserables',
+          right: 16,
+          bottom: 10,
+          textStyle: {
+            color: 'rgba(255,255,255,0.45)',
+            fontSize: 42,
+            fontWeight: 700
+          }
+        },
+        tooltip: {
+          trigger: 'item'
+        },
+        legend: [
+          {
+            left: 'center',
+            bottom: 24,
+            itemWidth: 36,
+            itemHeight: 22,
+            textStyle: {
+              color: 'rgba(255,255,255,0.75)',
+              fontSize: 28
+            },
+            data: categories.map((c) => c.name)
+          }
+        ],
+        series: [
+          {
+            name: 'Les Miserables',
+            type: 'graph',
+            layout: 'force', // 力引导布局
+            data: nodes,
+            links: graph.links,
+            categories,
+            roam: true, // 允许缩放和平移
+            draggable: true, // 允许拖拽节点
+            focusNodeAdjacency: true, // 高亮相邻节点/边
+            edgeSymbol: ['none', 'none'],
+            edgeLabel: { show: false },
+            label: {
+              show: false // 关闭节点标签
+            },
+            lineStyle: {
+              color: '#B0B5C0',
+              width: 2,
+              opacity: 0.9,
+              curveness: 0
+            },
+            itemStyle: {
+              borderWidth: 0
+            },
+            symbolSize: 12,
+            force: {
+              repulsion: 280, // 节点间斥力，越大越分散
+              gravity: 0.12, // 向中心聚拢的重力
+              edgeLength: [18, 90], // 连线期望长度区间
+              friction: 0.1
+            },
+            emphasis: {
+              focus: 'adjacency', // 悬浮时聚焦当前节点及其邻接关系
+              scale: true,
+              itemStyle: {
+                opacity: 1
+              },
+              lineStyle: {
+                color: '#D6DBE5',
+                width: 2.8,
+                opacity: 1
+              }
+            },
+            blur: {
+              // 非高亮元素弱化，突出关联结构
+              itemStyle: {
+                opacity: 0.15
+              },
+              lineStyle: {
+                opacity: 0.08
+              }
+            }
+          }
+        ]
+      };
+    }
+
+    async function initChart() {
+      const chartDom = document.getElementById('chart');
+      const errorDom = document.getElementById('error');
+      const chart = echarts.init(chartDom, null, { renderer: 'canvas' });
+
+      try {
+        // 1) 拉取远程 JSON
+        const graph = await fetchGraphData(DATA_URL);
+
+        // 2) 生成配置并渲染图表
+        const option = buildOption(graph);
+        chart.setOption(option);
+
+        // 3) 窗口尺寸变化时自适应重绘
+        window.addEventListener('resize', () => chart.resize());
+      } catch (error) {
+        // 统一错误提示：通常是跨域/网络/本地 file:// 打开导致
+        errorDom.style.display = 'block';
+        errorDom.textContent =
+          '加载数据失败：' + error.message + '。请使用本地 HTTP 服务打开页面（例如 Live Server）。';
+      }
+    }
+
+    // 入口：初始化图表
+    initChart();
+  </script>
+</body>
+</html>
